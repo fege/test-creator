@@ -195,7 +195,8 @@ def stage_artifacts(repo_path, feature_name):
 
     Stages required files (TestPlan.md, README.md) and optional files
     (TestPlanGaps.md, TestPlanReview.md, .source-design-spec.md, test_cases/*.md)
-    if they exist. Deleted files under test_cases/ are staged with ``git add -A``.
+    if they exist. Tracked test_cases/*.md files deleted from the working tree are
+    staged as deletions; other files under test_cases/ are never staged.
 
     Args:
         repo_path: Path to git repository root
@@ -240,31 +241,35 @@ def stage_artifacts(repo_path, feature_name):
 
     tc_rel = f"{rel_feature}/test_cases"
     tc_dir = feature_dir / "test_cases"
-    tracked_tcs = subprocess.run(
-        ["git", "ls-files", "--", tc_rel],
+    # Only direct-child test_cases/*.md files are published; other files and
+    # nested directories stay unstaged. Deleted tracked *.md files are staged too.
+    tc_files = []
+    if tc_dir.is_dir():
+        tc_files.extend(f"{tc_rel}/{md.name}" for md in sorted(tc_dir.glob("*.md")) if md.is_file())
+    deleted = subprocess.run(
+        ["git", "ls-files", "--deleted", "-z", "--", tc_rel],
         cwd=repo_path,
         capture_output=True,
         text=True,
         check=True,
-    ).stdout.strip()
-    if tc_dir.is_dir() or tracked_tcs:
-        try:
-            subprocess.run(
-                ["git", "add", "-A", "--", tc_rel],
-                cwd=repo_path,
-                capture_output=True,
-                check=True,
-            )
-        except subprocess.CalledProcessError as e:
-            return 1, {"error": f"git add failed for {tc_rel}/: {e}"}
-        tc_staged = subprocess.run(
-            ["git", "diff", "--cached", "--name-only", "--", tc_rel],
-            cwd=repo_path,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.splitlines()
-        staged.extend(path for path in tc_staged if path)
+    ).stdout.split("\0")
+    tc_prefix = f"{tc_rel}/"
+    for path in deleted:
+        name = path[len(tc_prefix) :]
+        if path.startswith(tc_prefix) and name.endswith(".md") and "/" not in name:
+            tc_files.append(path)
+    if tc_dir.is_dir() or tc_files:
+        for rel in tc_files:
+            try:
+                subprocess.run(
+                    ["git", "add", "-A", "--", rel],
+                    cwd=repo_path,
+                    capture_output=True,
+                    check=True,
+                )
+                staged.append(rel)
+            except subprocess.CalledProcessError as e:
+                return 1, {"error": f"git add failed for {rel}: {e}"}
     else:
         skipped.append(f"{tc_rel}/")
 

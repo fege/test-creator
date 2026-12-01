@@ -154,3 +154,32 @@ def test_deleted_test_case_is_staged(git_repo):
     ).stdout
     assert "D\tfeat/test_cases/TC-E2E-002.md" in status
     assert "feat/test_cases/TC-E2E-002.md" in result["staged_files"]
+
+
+def test_non_markdown_and_nested_test_case_files_not_staged(git_repo):
+    """Only direct-child test_cases/*.md is staged; other files and subdirectories stay unstaged."""
+    add_feature(
+        git_repo,
+        "feat",
+        ["TestPlan.md", "README.md", "test_cases/TC-E2E-001.md", "test_cases/TC-E2E-002.md"],
+    )
+    exit_code, _ = stage_artifacts(str(git_repo), "feat")
+    assert exit_code == 0
+    subprocess.run(["git", "commit", "-m", "add tcs"], cwd=git_repo, capture_output=True, check=True)
+
+    tc_dir = git_repo / "feat" / "test_cases"
+    (tc_dir / "TC-E2E-002.md").unlink()
+    (tc_dir / "debug.json").write_text("{}\n")
+    (tc_dir / "draft").mkdir()
+    (tc_dir / "draft" / "secret.env").write_text("TOKEN=x\n")
+    (tc_dir / "draft" / "notes.md").write_text("# notes\n")
+
+    exit_code, result = stage_artifacts(str(git_repo), "feat")
+
+    assert exit_code == 0
+    assert "feat/test_cases/TC-E2E-002.md" in result["staged_files"]
+    assert "feat/test_cases/TC-E2E-001.md" in result["staged_files"]
+    staged = _staged_files(git_repo)
+    assert "feat/test_cases/TC-E2E-002.md" in staged
+    assert not any(path.endswith(("debug.json", "secret.env", "notes.md")) for path in staged)
+    assert not any("debug.json" in p or "draft" in p for p in result["staged_files"])
