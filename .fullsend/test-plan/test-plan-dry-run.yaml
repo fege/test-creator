@@ -1,3 +1,6 @@
+# The GitLab producer runs this harness for both validation and publishing: the
+# agent writes nothing (read-only Jira profile, and TEST_PLAN_DRY_RUN skips the
+# label writes) and publishing happens on the runner after the sandbox exits.
 base: test-plan.yaml
 agent: test-plan/prompt-dry-run.md
 
@@ -5,6 +8,14 @@ host_files:
   - src: test-plan/prompt.md
     dest: /sandbox/workspace/test-plan-prompt.md
     expand: false
+  # Duplicated from test-plan.yaml so this harness can opt in: host_files is
+  # deduplicated by dest, child wins, so this entry replaces the inherited
+  # mount. Keep src and dest identical to the base entry, or the override stops
+  # matching. Fullsend >= 0.57 stops a run that mounts a long-lived
+  # service-account key unless the entry opts in.
+  - src: ${GOOGLE_APPLICATION_CREDENTIALS}
+    dest: /tmp/.gcp-credentials.json
+    allow_durable: true
 
 env:
   sandbox:
