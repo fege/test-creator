@@ -26,6 +26,10 @@ This still runs inference and creates plan/review artifacts. The comparison harn
 `TEST_PLAN_DRY_RUN=true` and enforces read-only Jira access; artifacts stay under
 `$RUN_OUTPUT/plans/<feature>/`.
 
+The GitLab producer (`test-plan-generator`) runs this harness for both validation and
+publishing. The agent writes nothing in either harness: it skips Jira label writes and never
+invokes publishing. Publication happens on the runner after the sandbox exits.
+
 ```bash
 RUN_OUTPUT=$(mktemp -d /tmp/fullsend-test-plan.XXXXXX)
 export FULLSEND_TASK='/test-plan-create RHAISTRAT-XXX --output-dir plans'
