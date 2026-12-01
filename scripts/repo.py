@@ -72,8 +72,8 @@ Examples:
     uv run python scripts/repo.py validate-remote org/repo
     uv run python scripts/repo.py safe-checkout ~/Code/repo branch
     uv run python scripts/repo.py safe-checkout ~/Code/repo branch --remote target
-    uv run python scripts/repo.py publish-artifacts ~/Code/repo feature "msg"
-    uv run python scripts/repo.py stage ~/Code/repo feature
+    uv run python scripts/repo.py publish-artifacts ~/Code/repo plans/feature "msg"
+    uv run python scripts/repo.py stage ~/Code/repo plans/feature
     uv run python scripts/repo.py pr-create org/repo branch "Title" "Body"
     uv run python scripts/repo.py pr-comments org/repo 10
 """
@@ -176,16 +176,31 @@ def _handle_github_pr(owner, repo, pr_number):
         exit_error(f"ERROR: Failed to fetch PR {pr_number}: {e}")
 
 
+def _feature_dir_and_rel(repo_path, feature_name):
+    """Resolve a feature basename or path to (dir, repo-relative posix path, error)."""
+    repo = Path(repo_path).expanduser().resolve()
+    raw = Path(os.path.expanduser(str(feature_name)))
+    feature_dir = raw.resolve() if raw.is_absolute() else (repo / raw).resolve()
+    try:
+        rel = feature_dir.relative_to(repo)
+    except ValueError:
+        return None, None, f"feature path is outside the repository: {feature_name}"
+    if rel == Path("."):
+        return None, None, "feature path must be a subdirectory of the repository"
+    return feature_dir, rel.as_posix(), None
+
+
 def stage_artifacts(repo_path, feature_name):
     """Selectively stage test plan artifacts for commit.
 
     Stages required files (TestPlan.md, README.md) and optional files
     (TestPlanGaps.md, TestPlanReview.md, .source-design-spec.md, test_cases/*.md)
-    if they exist.
+    if they exist. Deleted files under test_cases/ are staged with ``git add -A``.
 
     Args:
         repo_path: Path to git repository root
-        feature_name: Name of the feature directory (basename)
+        feature_name: Feature directory basename, repo-relative path, or absolute path
+            inside the repository
 
     Returns:
         (exit_code, result_dict) where result_dict contains:
@@ -193,19 +208,22 @@ def stage_artifacts(repo_path, feature_name):
         - skipped_files: list of skipped relative paths
         - error: error message (only on failure)
     """
-    feature_dir = Path(repo_path) / feature_name
+    feature_dir, rel_feature, error = _feature_dir_and_rel(repo_path, feature_name)
+    if error:
+        return 1, {"error": error}
+
     staged = []
     skipped = []
 
     required = ["TestPlan.md", "README.md"]
     for name in required:
         if not (feature_dir / name).is_file():
-            return 1, {"error": f"{name} not found in {feature_name}/"}
+            return 1, {"error": f"{name} not found in {rel_feature}/"}
 
     optional = ["TestPlanGaps.md", "TestPlanReview.md", ".source-design-spec.md"]
 
     for name in required + optional:
-        rel = f"{feature_name}/{name}"
+        rel = f"{rel_feature}/{name}"
         if (feature_dir / name).is_file():
             try:
                 subprocess.run(
@@ -220,22 +238,35 @@ def stage_artifacts(repo_path, feature_name):
         else:
             skipped.append(rel)
 
+    tc_rel = f"{rel_feature}/test_cases"
     tc_dir = feature_dir / "test_cases"
-    if tc_dir.is_dir():
-        for md_file in tc_dir.glob("*.md"):
-            rel = f"{feature_name}/test_cases/{md_file.name}"
-            try:
-                subprocess.run(
-                    ["git", "add", rel],
-                    cwd=repo_path,
-                    capture_output=True,
-                    check=True,
-                )
-                staged.append(rel)
-            except subprocess.CalledProcessError as e:
-                return 1, {"error": f"git add failed for {rel}: {e}"}
+    tracked_tcs = subprocess.run(
+        ["git", "ls-files", "--", tc_rel],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    if tc_dir.is_dir() or tracked_tcs:
+        try:
+            subprocess.run(
+                ["git", "add", "-A", "--", tc_rel],
+                cwd=repo_path,
+                capture_output=True,
+                check=True,
+            )
+        except subprocess.CalledProcessError as e:
+            return 1, {"error": f"git add failed for {tc_rel}/: {e}"}
+        tc_staged = subprocess.run(
+            ["git", "diff", "--cached", "--name-only", "--", tc_rel],
+            cwd=repo_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        staged.extend(path for path in tc_staged if path)
     else:
-        skipped.append(f"{feature_name}/test_cases/")
+        skipped.append(f"{tc_rel}/")
 
     return 0, {"staged_files": staged, "skipped_files": skipped}
 
@@ -248,7 +279,7 @@ def publish_artifacts(repo_path, feature_name, message):
 
     Args:
         repo_path: Path to git repository root
-        feature_name: Name of the feature directory (basename)
+        feature_name: Feature directory basename, repo-relative path, or absolute path
         message: Commit message
 
     Returns:
@@ -850,14 +881,16 @@ def main():
         "publish-artifacts", help="Stage test plan artifacts, check for changes, and commit"
     )
     parser_publish.add_argument("repo_path", help="Path to git repository root")
-    parser_publish.add_argument("feature_name", help="Feature directory name (basename)")
+    parser_publish.add_argument(
+        "feature_name", help="Feature directory (basename, repo-relative path, or absolute path)"
+    )
     parser_publish.add_argument("message", help="Commit message")
     parser_publish.set_defaults(func=cmd_publish_artifacts)
 
     # stage command
     parser_stage = subparsers.add_parser("stage", help="Selectively stage test plan artifacts for commit")
     parser_stage.add_argument("repo_path", help="Path to git repository root")
-    parser_stage.add_argument("feature_name", help="Feature directory name (basename)")
+    parser_stage.add_argument("feature_name", help="Feature directory (basename, repo-relative path, or absolute path)")
     parser_stage.set_defaults(func=cmd_stage)
 
     # safe-checkout command
