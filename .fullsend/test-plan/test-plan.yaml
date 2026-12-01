@@ -12,12 +12,8 @@ host_files:
   - src: test-plan/gcp-vertex.env
     dest: /sandbox/workspace/.env.d/gcp-vertex.env
     expand: true
-  # A long-lived service-account key, which is credential delivery tier 4
-  # (ADR 0025). Fullsend >= 0.57 stops a run that mounts one unless the entry
-  # opts in.
   - src: ${GOOGLE_APPLICATION_CREDENTIALS}
     dest: /tmp/.gcp-credentials.json
-    allow_durable: true
 
 env:
   sandbox:

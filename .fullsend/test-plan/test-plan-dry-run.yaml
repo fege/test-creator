@@ -5,6 +5,13 @@ host_files:
   - src: test-plan/prompt.md
     dest: /sandbox/workspace/test-plan-prompt.md
     expand: false
+  # Duplicated from test-plan.yaml so this harness can opt in: host_files is
+  # deduplicated by dest, child wins, so this entry replaces the inherited
+  # mount. Fullsend >= 0.57 stops a run that mounts a long-lived service-account
+  # key unless the entry opts in.
+  - src: ${GOOGLE_APPLICATION_CREDENTIALS}
+    dest: /tmp/.gcp-credentials.json
+    allow_durable: true
 
 env:
   sandbox:
