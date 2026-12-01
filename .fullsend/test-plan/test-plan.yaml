@@ -24,14 +24,18 @@ env:
   runner:
     FULLSEND_TASK: "${FULLSEND_TASK}"
     JIRA_URL: ${JIRA_URL}
-    JIRA_USER: ${JIRA_USER}
-    JIRA_TOKEN: ${JIRA_TOKEN}
+    # Fullsend >= 0.58 no longer reads JIRA_TOKEN or JIRA_USER_EMAIL on the
+    # runner; it expects the FULLSEND_JIRA_* names.
+    JIRA_USER: "${FULLSEND_JIRA_EMAIL}"
+    JIRA_TOKEN: "${FULLSEND_JIRA_TOKEN}"
 
 openshell:
   profiles:
     - test-plan/jira-profile.yaml
 providers:
-  - test-plan/jira-provider.yaml
+  # Bare name: fullsend reserves "jira" for its built-in provider, which
+  # takes the token from FULLSEND_JIRA_TOKEN.
+  - jira
   - vertex-ai
   - package-registries
 
