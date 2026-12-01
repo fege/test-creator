@@ -14,7 +14,14 @@ from scripts.utils.strat_utils import (
     parse_out_of_scope,
     workflow_inputs,
 )
-from tests.consts.strategy_constants import STRATEGY_WITH_UNFETCHED_ATTACHMENT, STRATEGY_WITHOUT_AC
+from tests.consts.strategy_constants import (
+    STRATEGY_WITHOUT_AC,
+    STRATEGY_WITH_UNFETCHED_ATTACHMENT,
+    STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS,
+    STRAT_AC_MARKDOWN_DASH,
+    STRAT_AC_MARKDOWN_NUMBERED,
+    STRAT_NFR_COLON_INSIDE_BOLD,
+)
 from tests.helpers import strat_with_testability_heading
 from tests.constants import (
     STRAT_AC_H2_PREFIX_COLLISION,
@@ -212,6 +219,38 @@ class TestParseAcceptanceCriteria:
         assert "Given a user submits invalid input" in result["acceptance_criteria"][1]["text"]
         assert "Given a duplicate name is submitted" in result["acceptance_criteria"][2]["text"]
 
+    def test_markdown_numbered_acs_are_split(self):
+        result = parse_acceptance_criteria(STRAT_AC_MARKDOWN_NUMBERED)
+
+        assert result["found"] is True
+        assert result["count"] == 3
+        assert [ac["num"] for ac in result["acceptance_criteria"]] == [1, 2, 3]
+        texts = [ac["text"] for ac in result["acceptance_criteria"]]
+        assert "Attachment wins" in texts[0]
+        assert "Inline description" in texts[1]
+        assert "Fallback snapshot" in texts[2]
+        assert texts[0] != texts[1]
+        assert "Inline description" not in texts[0]
+        assert gate_inputs(STRAT_AC_MARKDOWN_NUMBERED)["ac_count"] == 3
+
+    def test_markdown_dash_acs_are_split(self):
+        result = parse_acceptance_criteria(STRAT_AC_MARKDOWN_DASH)
+
+        assert result["found"] is True
+        assert result["count"] == 3
+        assert "opens a session" in result["acceptance_criteria"][0]["text"]
+        assert "clicks the tile" in result["acceptance_criteria"][1]["text"]
+        assert "dialog is open" in result["acceptance_criteria"][2]["text"]
+
+    def test_jira_hash_still_wins_over_markdown_numbers(self):
+        result = parse_acceptance_criteria(STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS)
+
+        assert result["found"] is True
+        assert result["count"] == 2
+        assert "opens a session" in result["acceptance_criteria"][0]["text"]
+        assert "markdown item must not split" in result["acceptance_criteria"][0]["text"]
+        assert "clicks the tile" in result["acceptance_criteria"][1]["text"]
+
     def test_testability_edge_cases_folded_in_with_continued_numbering(self):
         result = parse_acceptance_criteria(STRAT_TESTABILITY_FOLDED_INTO_AC)
 
@@ -271,6 +310,15 @@ class TestParseNfr:
         assert "with all other BFF endpoints" in security["text"]
         # A stray "*" bullet that is not a "* *Cat*: text" NFR must not be merged into Security.
         assert "stray bullet" not in security["text"]
+
+    def test_colon_inside_bold_category_is_kept(self):
+        result = parse_nfr(STRAT_NFR_COLON_INSIDE_BOLD)
+
+        assert result["found"] is True
+        categories = [nfr["category"] for nfr in result["requirements"]]
+        assert categories == ["Performance", "Security"]
+        performance = result["requirements"][0]
+        assert performance["text"] == "The strategy fetch completes within the request timeout"
 
 
 class TestGateInputs:

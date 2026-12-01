@@ -45,8 +45,9 @@ def extract_jira_section(content: str, heading_prefix: str) -> str | None:
 def _extract_bulleted_texts(section: str) -> list[str]:
     """Split a Jira wiki section body into merged, whitespace-normalized bullet-item strings.
 
-    Handles both `#` (numbered) and `*` (plain) bullet markers, and falls back to blank-line
-    paragraph splitting when no bullet marker is present.
+    Prefers Jira markers (`#` numbered, then `*` plain) so existing STRAT fixtures stay unchanged.
+    Overflow markdown attachments keep `1.` / `-` after heading normalization; those are recognized
+    next. Falls back to blank-line paragraph splitting when no bullet marker is present.
     """
     stripped = section.strip()
 
@@ -54,6 +55,10 @@ def _extract_bulleted_texts(section: str) -> list[str]:
         bullet_marker = r"(?m)^#\s+"
     elif re.search(r"(?m)^\*\s+", stripped):
         bullet_marker = r"(?m)^\*\s+"
+    elif re.search(r"(?m)^\d+\.\s+", stripped):
+        bullet_marker = r"(?m)^\d+\.\s+"
+    elif re.search(r"(?m)^-\s+", stripped):
+        bullet_marker = r"(?m)^-\s+"
     else:
         bullet_marker = None
 
@@ -123,7 +128,7 @@ def parse_nfr(content: str) -> dict:
     if section is None:
         return {"found": False, "requirements": []}
 
-    nfr_re = re.compile(r"^\*\s+\*([^*]+)\*:\s*(.+)")
+    nfr_re = re.compile(r"^\*\s+\*(?:([^*]+):\*|([^*]+)\*)\s*:?\s*(.+)")
     requirements = []
     for raw_line in section.splitlines():
         line = raw_line.strip()
@@ -133,8 +138,8 @@ def parse_nfr(content: str) -> dict:
         if match:
             requirements.append(
                 {
-                    "category": match.group(1).strip(),
-                    "text": match.group(2).strip(),
+                    "category": (match.group(1) or match.group(2)).strip(),
+                    "text": match.group(3).strip(),
                 }
             )
         elif requirements and not line.startswith("*"):

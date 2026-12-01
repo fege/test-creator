@@ -1,4 +1,4 @@
-"""Formatted strategy Markdown fixtures for the overflow-marker fetch-failure gate."""
+"""Strategy fixtures for overflow-marker fetch failures and STRAT section parsing."""
 
 from scripts.strategy_source import OVERFLOW_MARKER
 
@@ -28,3 +28,36 @@ h3. Risks
 
 The strategy has no acceptance criteria section.
 """
+
+# Heading-normalized overflow attachments keep markdown list markers (`1.` / `-`).
+# Parser input looks like this after `_normalize_strategy_headings` rewrites `###` → `h3.`.
+STRAT_AC_MARKDOWN_NUMBERED = (
+    "h3. Acceptance Criteria\n\n"
+    "1. *Attachment wins*: Given overflow When fetched Then the newest attachment is parsed\n"
+    "2. *Inline description*: Given a short strategy When fetched Then the body is parsed\n"
+    "3. *Fallback snapshot*: Given no live issue When a snapshot exists Then it is parsed\n"
+    "\nh3. Effort Estimate\n"
+)
+
+STRAT_AC_MARKDOWN_DASH = (
+    "h3. Acceptance Criteria\n\n"
+    "- Given a user opens a session, when the page loads, then a tile is visible.\n"
+    "- Given a user clicks the tile, when the dialog opens, then samples are shown.\n"
+    "- Given the dialog is open, when the user selects a filter, then results update.\n"
+    "\nh3. Effort Estimate\n"
+)
+
+STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS = (
+    "h3. Acceptance Criteria\n\n"
+    "# Given a user opens a session, when the page loads, then a tile is visible.\n"
+    "1. This markdown item must not split the Jira numbered list.\n"
+    "# Given a user clicks the tile, when the dialog opens, then samples are shown.\n"
+    "\nh3. Effort Estimate\n"
+)
+
+STRAT_NFR_COLON_INSIDE_BOLD = (
+    "h3. Non-Functional Requirements\n\n"
+    "* *Performance:* The strategy fetch completes within the request timeout\n"
+    "* *Security*: Auth required\n"
+    "\nh3. Out-of-Scope\n"
+)
