@@ -1278,3 +1278,18 @@ def test_jira_profiles_allow_read_only_attachment_media_host(profile_name: str) 
     assert len(media_endpoints) == 1
     assert media_endpoints[0]["port"] == 443
     assert media_endpoints[0]["access"] == "read-only"
+
+
+def test_test_plan_harness_uses_builtin_jira_provider_credentials() -> None:
+    harness_dir = REPO_ROOT / ".fullsend" / "test-plan"
+    harness = yaml.safe_load((harness_dir / "test-plan.yaml").read_text(encoding="utf-8"))
+    dry_run = yaml.safe_load((harness_dir / "test-plan-dry-run.yaml").read_text(encoding="utf-8"))
+
+    assert "jira" in harness["providers"]
+    assert not [provider for provider in harness["providers"] if "jira-provider" in provider]
+    assert not (harness_dir / "jira-provider.yaml").exists()
+    assert harness["env"]["runner"]["JIRA_TOKEN"] == "${FULLSEND_JIRA_TOKEN}"
+    assert harness["env"]["runner"]["JIRA_USER"] == "${FULLSEND_JIRA_EMAIL}"
+    assert dry_run["base"] == "test-plan.yaml"
+    assert "providers" not in dry_run, "The dry-run harness must inherit the built-in jira provider"
+    assert "runner" not in dry_run["env"], "The dry-run harness must inherit the runner credential mapping"
