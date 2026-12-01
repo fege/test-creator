@@ -61,3 +61,17 @@ STRAT_NFR_COLON_INSIDE_BOLD = (
     "* *Security*: Auth required\n"
     "\nh3. Out-of-Scope\n"
 )
+
+STRAT_NFR_BOLD_WITHOUT_COLON = (
+    "h3. Non-Functional Requirements\n\n"
+    "* *Performance*: Responses stay under two seconds\n"
+    "* *Note* For discussion only\n"
+    "\nh3. Out-of-Scope\n"
+)
+
+STRAT_NFR_EMPTY_CATEGORY_TEXT = (
+    "h3. Non-Functional Requirements\n\n"
+    "* *Performance*: Responses stay under two seconds\n"
+    "* *Security*:\n"
+    "\nh3. Out-of-Scope\n"
+)

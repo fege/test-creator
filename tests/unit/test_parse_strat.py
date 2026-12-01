@@ -20,7 +20,9 @@ from tests.consts.strategy_constants import (
     STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS,
     STRAT_AC_MARKDOWN_DASH,
     STRAT_AC_MARKDOWN_NUMBERED,
+    STRAT_NFR_BOLD_WITHOUT_COLON,
     STRAT_NFR_COLON_INSIDE_BOLD,
+    STRAT_NFR_EMPTY_CATEGORY_TEXT,
 )
 from tests.helpers import strat_with_testability_heading
 from tests.constants import (
@@ -319,6 +321,19 @@ class TestParseNfr:
         assert categories == ["Performance", "Security"]
         performance = result["requirements"][0]
         assert performance["text"] == "The strategy fetch completes within the request timeout"
+
+    def test_bold_category_without_colon_is_not_an_nfr(self):
+        result = parse_nfr(STRAT_NFR_BOLD_WITHOUT_COLON)
+
+        assert [nfr["category"] for nfr in result["requirements"]] == ["Performance"]
+        assert "Note" not in gate_inputs(STRAT_NFR_BOLD_WITHOUT_COLON)["nfr_categories"]
+
+    def test_empty_category_bullet_is_not_a_requirement(self):
+        result = parse_nfr(STRAT_NFR_EMPTY_CATEGORY_TEXT)
+
+        assert [nfr["category"] for nfr in result["requirements"]] == ["Performance"]
+        assert all(nfr["text"] != ":" for nfr in result["requirements"])
+        assert "Security" not in gate_inputs(STRAT_NFR_EMPTY_CATEGORY_TEXT)["nfr_categories"]
 
 
 class TestGateInputs:

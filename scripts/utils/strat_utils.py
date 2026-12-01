@@ -128,7 +128,7 @@ def parse_nfr(content: str) -> dict:
     if section is None:
         return {"found": False, "requirements": []}
 
-    nfr_re = re.compile(r"^\*\s+\*(?:([^*]+):\*|([^*]+)\*)\s*:?\s*(.+)")
+    nfr_re = re.compile(r"^\*\s+\*(?:([^*]+):\*|([^*]+)\*:)\s*(.+)")
     requirements = []
     for raw_line in section.splitlines():
         line = raw_line.strip()
