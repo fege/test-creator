@@ -17,9 +17,14 @@ from scripts.utils.strat_utils import (
 from tests.consts.strategy_constants import (
     STRATEGY_WITHOUT_AC,
     STRATEGY_WITH_UNFETCHED_ATTACHMENT,
+    STRAT_AC_INDENTED_DASH,
+    STRAT_AC_INDENTED_DASH_WITH_NESTED,
+    STRAT_AC_INDENTED_NUMBERED,
     STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS,
+    STRAT_AC_JIRA_HASH_WRAPPED_PARAGRAPHS,
     STRAT_AC_MARKDOWN_DASH,
     STRAT_AC_MARKDOWN_NUMBERED,
+    STRAT_AC_PARAGRAPH_WITH_DASH_EXAMPLES,
     STRAT_NFR_BOLD_WITHOUT_COLON,
     STRAT_NFR_COLON_INSIDE_BOLD,
     STRAT_NFR_EMPTY_CATEGORY_TEXT,
@@ -252,6 +257,53 @@ class TestParseAcceptanceCriteria:
         assert "opens a session" in result["acceptance_criteria"][0]["text"]
         assert "markdown item must not split" in result["acceptance_criteria"][0]["text"]
         assert "clicks the tile" in result["acceptance_criteria"][1]["text"]
+
+    def test_dash_examples_inside_paragraph_keep_paragraph_mode(self):
+        result = parse_acceptance_criteria(STRAT_AC_PARAGRAPH_WITH_DASH_EXAMPLES)
+
+        assert result["count"] == 2
+        assert [ac["text"] for ac in result["acceptance_criteria"]] == [
+            "The export must support: - CSV - JSON",
+            "The import must reject malformed files.",
+        ]
+
+    def test_indented_numbered_list_splits_every_item(self):
+        result = parse_acceptance_criteria(STRAT_AC_INDENTED_NUMBERED)
+
+        assert result["count"] == 3
+        assert [ac["text"] for ac in result["acceptance_criteria"]] == [
+            "Given A when B then C",
+            "Given D when E then F",
+            "Given G when H then I",
+        ]
+        assert gate_inputs(STRAT_AC_INDENTED_NUMBERED)["ac_count"] == 3
+        assert workflow_inputs(STRAT_AC_INDENTED_NUMBERED)["ac_count"] == 3
+
+    def test_indented_dash_list_splits_every_item(self):
+        result = parse_acceptance_criteria(STRAT_AC_INDENTED_DASH)
+
+        assert result["count"] == 3
+        assert [ac["text"] for ac in result["acceptance_criteria"]] == [
+            "Given A when B then C",
+            "Given D when E then F",
+            "Given G when H then I",
+        ]
+
+    def test_nested_markdown_bullets_are_not_promoted_to_acs(self):
+        result = parse_acceptance_criteria(STRAT_AC_INDENTED_DASH_WITH_NESTED)
+
+        assert [ac["text"] for ac in result["acceptance_criteria"]] == [
+            "Given A when B then C - nested detail for A",
+            "Given D when E then F",
+        ]
+
+    def test_jira_hash_wrapped_paragraphs_stay_one_ac(self):
+        result = parse_acceptance_criteria(STRAT_AC_JIRA_HASH_WRAPPED_PARAGRAPHS)
+
+        assert [ac["text"] for ac in result["acceptance_criteria"]] == [
+            "Given A when B then C - wrapped detail for the first item second paragraph of the first item",
+            "Given D when E then F",
+        ]
 
     def test_testability_edge_cases_folded_in_with_continued_numbering(self):
         result = parse_acceptance_criteria(STRAT_TESTABILITY_FOLDED_INTO_AC)

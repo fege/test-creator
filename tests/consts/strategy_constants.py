@@ -55,6 +55,40 @@ STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS = (
     "\nh3. Effort Estimate\n"
 )
 
+STRAT_AC_PARAGRAPH_WITH_DASH_EXAMPLES = """h3. Acceptance Criteria
+
+The export must support:
+- CSV
+- JSON
+
+The import must reject malformed files."""
+
+STRAT_AC_INDENTED_NUMBERED = """h3. Acceptance Criteria
+
+  1. Given A when B then C
+  2. Given D when E then F
+  3. Given G when H then I"""
+
+STRAT_AC_INDENTED_DASH = """h3. Acceptance Criteria
+
+  - Given A when B then C
+  - Given D when E then F
+  - Given G when H then I"""
+
+STRAT_AC_INDENTED_DASH_WITH_NESTED = """h3. Acceptance Criteria
+
+  - Given A when B then C
+    - nested detail for A
+  - Given D when E then F"""
+
+STRAT_AC_JIRA_HASH_WRAPPED_PARAGRAPHS = """h3. Acceptance Criteria
+
+# Given A when B then C
+  - wrapped detail for the first item
+
+  second paragraph of the first item
+# Given D when E then F"""
+
 STRAT_NFR_COLON_INSIDE_BOLD = (
     "h3. Non-Functional Requirements\n\n"
     "* *Performance:* The strategy fetch completes within the request timeout\n"
