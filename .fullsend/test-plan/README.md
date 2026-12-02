@@ -4,7 +4,10 @@
 
 - Run from a `test-creator` checkout with the Fullsend CLI and OpenShell configured.
 - Install `jsonschema>=4.18` in the host Python environment.
-- Export `JIRA_URL`, `JIRA_USER`, and `JIRA_TOKEN`.
+- Export `JIRA_URL` and `JIRA_USER`, plus `FULLSEND_JIRA_TOKEN` and `FULLSEND_JIRA_EMAIL` for the
+  Jira token and its account email. The harness uses Fullsend's built-in `jira` provider, which reads
+  the token only from `FULLSEND_JIRA_TOKEN`. Without `FULLSEND_JIRA_EMAIL`, a bot-account token falls
+  back to Bearer auth and Jira reads fail with 401.
 - Export `ANTHROPIC_VERTEX_PROJECT_ID`, `GOOGLE_CLOUD_PROJECT`, `CLOUD_ML_REGION`, and `GOOGLE_APPLICATION_CREDENTIALS`.
 
 ## Create a plan
@@ -25,6 +28,10 @@ Replace `RHAISTRAT-XXX` with the strategy issue. If credentials are stored in an
 This still runs inference and creates plan/review artifacts. The comparison harness sets
 `TEST_PLAN_DRY_RUN=true` and enforces read-only Jira access; artifacts stay under
 `$RUN_OUTPUT/plans/<feature>/`.
+
+The GitLab producer (`test-plan-generator`) runs this harness for both validation and
+publishing. The agent writes nothing in either harness: it skips Jira label writes and never
+invokes publishing. Publication happens on the runner after the sandbox exits.
 
 ```bash
 RUN_OUTPUT=$(mktemp -d /tmp/fullsend-test-plan.XXXXXX)
