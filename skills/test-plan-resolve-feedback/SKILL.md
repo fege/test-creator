@@ -91,8 +91,10 @@ If NOT found (exit code 1, empty output):
 #### 0.5 Locate feature directory
 Find the feature directory by looking for `TestPlan.md` on the branch:
 ```bash
-find . -name "TestPlan.md" -not -path "./.claude/*"
+repo_path=$(cd "$repo_path" && pwd -P)
+find "$repo_path" -name "TestPlan.md" -not -path "$repo_path/.claude/*"
 ```
+Search from the located checkout (`$repo_path`), never the current directory, which may be a different repo or a subdirectory. Set `feature_dir` to the absolute directory containing the selected `TestPlan.md` (e.g. `$(dirname "<found_path>")`).
 If multiple feature directories are found, ask the user which one to use via AskUserQuestion.
 
 #### 0.6 Validate frontmatter

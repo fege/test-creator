@@ -183,3 +183,55 @@ def test_non_markdown_and_nested_test_case_files_not_staged(git_repo):
     assert "feat/test_cases/TC-E2E-002.md" in staged
     assert not any(path.endswith(("debug.json", "secret.env", "notes.md")) for path in staged)
     assert not any("debug.json" in p or "draft" in p for p in result["staged_files"])
+
+
+def test_feature_path_wildcards_are_literal(git_repo):
+    """A wildcard-named feature dir does not stage a modified sibling that the glob would match."""
+    add_feature(git_repo, "feat1", ["TestPlan.md", "README.md"])
+    add_feature(git_repo, "feat[1]", ["TestPlan.md", "README.md"])
+
+    exit_code, _ = stage_artifacts(str(git_repo), "feat[1]")
+
+    assert exit_code == 0
+    staged = _staged_files(git_repo)
+    assert sorted(staged) == ["feat[1]/README.md", "feat[1]/TestPlan.md"]
+
+
+def test_test_case_wildcards_are_literal(git_repo):
+    """A tracked TC named with a wildcard stages only itself, not siblings or nested files."""
+    add_feature(
+        git_repo,
+        "feat",
+        ["TestPlan.md", "README.md", "test_cases/TC-1?.md", "test_cases/TC-10.md"],
+    )
+    subprocess.run(["git", "add", "--", "feat/test_cases/TC-1?.md"], cwd=git_repo, capture_output=True, check=True)
+    subprocess.run(["git", "add", "--", "feat/TestPlan.md", "feat/README.md"], cwd=git_repo, check=True)
+    subprocess.run(["git", "commit", "-m", "base"], cwd=git_repo, capture_output=True, check=True)
+    (git_repo / "feat" / "test_cases" / "TC-1?.md").unlink()
+    (git_repo / "feat" / "test_cases" / "TC-10.md").write_text("# untracked sibling\n")
+
+    exit_code, result = stage_artifacts(str(git_repo), "feat")
+
+    assert exit_code == 0
+    assert "feat/test_cases/TC-1?.md" in result["staged_files"]
+    # TC-10.md is a direct-child *.md so it is staged on its own, but only once, via its literal name.
+    assert result["staged_files"].count("feat/test_cases/TC-10.md") == 1
+
+
+def test_discovery_failure_returns_json_error_without_staging(git_repo, monkeypatch):
+    """A git ls-files failure returns a JSON error and leaves the index untouched."""
+    add_feature(git_repo, "feat", ["TestPlan.md", "README.md"])
+    real_run = subprocess.run
+
+    def fake_run(cmd, *args, **kwargs):
+        if cmd[:2] == ["git", "ls-files"]:
+            raise subprocess.CalledProcessError(128, cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr("scripts.repo.subprocess.run", fake_run)
+
+    exit_code, result = stage_artifacts(str(git_repo), "feat")
+
+    assert exit_code == 1
+    assert "git ls-files failed" in result["error"]
+    assert _staged_files(git_repo) == []

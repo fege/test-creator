@@ -176,6 +176,11 @@ def _handle_github_pr(owner, repo, pr_number):
         exit_error(f"ERROR: Failed to fetch PR {pr_number}: {e}")
 
 
+# Treat staged paths as literal names, not wildcard pathspecs, so a name containing
+# *, ? or [...] cannot match sibling paths.
+_LITERAL_PATHSPEC_ENV = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+
+
 def _feature_dir_and_rel(repo_path, feature_name):
     """Resolve a feature basename or path to (dir, repo-relative posix path, error)."""
     repo = Path(repo_path).expanduser().resolve()
@@ -223,15 +228,41 @@ def stage_artifacts(repo_path, feature_name):
 
     optional = ["TestPlanGaps.md", "TestPlanReview.md", ".source-design-spec.md"]
 
+    # Discover test case paths before staging anything so a failure leaves the index untouched.
+    # Only direct-child test_cases/*.md files are published; other files and
+    # nested directories stay unstaged. Deleted tracked *.md files are staged too.
+    tc_rel = f"{rel_feature}/test_cases"
+    tc_dir = feature_dir / "test_cases"
+    tc_files = []
+    if tc_dir.is_dir():
+        tc_files.extend(f"{tc_rel}/{md.name}" for md in sorted(tc_dir.glob("*.md")) if md.is_file())
+    try:
+        # -z emits raw path bytes; decode with surrogateescape to round-trip non-UTF-8 names.
+        deleted_out = subprocess.run(
+            ["git", "ls-files", "--deleted", "-z", "--", tc_rel],
+            cwd=repo_path,
+            capture_output=True,
+            check=True,
+            env=_LITERAL_PATHSPEC_ENV,
+        ).stdout
+    except subprocess.CalledProcessError as e:
+        return 1, {"error": f"git ls-files failed for {tc_rel}: {e}"}
+    tc_prefix = f"{tc_rel}/"
+    for path in deleted_out.decode("utf-8", errors="surrogateescape").split("\0"):
+        name = path[len(tc_prefix) :]
+        if path.startswith(tc_prefix) and name.endswith(".md") and "/" not in name:
+            tc_files.append(path)
+
     for name in required + optional:
         rel = f"{rel_feature}/{name}"
         if (feature_dir / name).is_file():
             try:
                 subprocess.run(
-                    ["git", "add", rel],
+                    ["git", "add", "--", rel],
                     cwd=repo_path,
                     capture_output=True,
                     check=True,
+                    env=_LITERAL_PATHSPEC_ENV,
                 )
                 staged.append(rel)
             except subprocess.CalledProcessError as e:
@@ -239,25 +270,6 @@ def stage_artifacts(repo_path, feature_name):
         else:
             skipped.append(rel)
 
-    tc_rel = f"{rel_feature}/test_cases"
-    tc_dir = feature_dir / "test_cases"
-    # Only direct-child test_cases/*.md files are published; other files and
-    # nested directories stay unstaged. Deleted tracked *.md files are staged too.
-    tc_files = []
-    if tc_dir.is_dir():
-        tc_files.extend(f"{tc_rel}/{md.name}" for md in sorted(tc_dir.glob("*.md")) if md.is_file())
-    deleted = subprocess.run(
-        ["git", "ls-files", "--deleted", "-z", "--", tc_rel],
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.split("\0")
-    tc_prefix = f"{tc_rel}/"
-    for path in deleted:
-        name = path[len(tc_prefix) :]
-        if path.startswith(tc_prefix) and name.endswith(".md") and "/" not in name:
-            tc_files.append(path)
     if tc_dir.is_dir() or tc_files:
         for rel in tc_files:
             try:
@@ -266,6 +278,7 @@ def stage_artifacts(repo_path, feature_name):
                     cwd=repo_path,
                     capture_output=True,
                     check=True,
+                    env=_LITERAL_PATHSPEC_ENV,
                 )
                 staged.append(rel)
             except subprocess.CalledProcessError as e:
