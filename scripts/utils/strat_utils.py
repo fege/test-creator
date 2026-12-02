@@ -178,13 +178,9 @@ def parse_nfr(content: str) -> dict:
         if not line:
             continue
         match = nfr_re.match(line)
-        if match:
-            requirements.append(
-                {
-                    "category": (match.group(1) or match.group(2)).strip(),
-                    "text": match.group(3).strip(),
-                }
-            )
+        category = (match.group(1) or match.group(2)).strip() if match else ""
+        if category:
+            requirements.append({"category": category, "text": match.group(3).strip()})
         elif requirements and not line.startswith("*"):
             # Merge wrapped continuation text, but not a new "*" bullet that failed nfr_re.
             requirements[-1]["text"] = f"{requirements[-1]['text']} {line}"

@@ -387,6 +387,12 @@ class TestParseNfr:
         assert all(nfr["text"] != ":" for nfr in result["requirements"])
         assert "Security" not in gate_inputs(STRAT_NFR_EMPTY_CATEGORY_TEXT)["nfr_categories"]
 
+    def test_whitespace_only_category_is_not_a_requirement(self):
+        content = "h3. Non-Functional Requirements\n\n* * :* Response must complete within two seconds"
+
+        assert parse_nfr(content)["requirements"] == []
+        assert gate_inputs(content)["nfr_categories"] == []  # main ignored this malformed bullet
+
 
 class TestGateInputs:
     """Tests for gate_inputs — the citation gate's deterministic ac_count + nfr_categories.
