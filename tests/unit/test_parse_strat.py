@@ -23,6 +23,9 @@ from tests.consts.strategy_constants import (
     STRAT_AC_JIRA_HASH_WITH_MARKDOWN_NUMBERS,
     STRAT_AC_JIRA_HASH_WRAPPED_PARAGRAPHS,
     STRAT_AC_MARKDOWN_DASH,
+    STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPH,
+    STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPHS,
+    STRAT_AC_MARKDOWN_LIST_WITH_CONTINUATIONS,
     STRAT_AC_MARKDOWN_NUMBERED,
     STRAT_AC_PARAGRAPH_WITH_DASH_EXAMPLES,
     STRAT_NFR_BOLD_WITHOUT_COLON,
@@ -265,6 +268,58 @@ class TestParseAcceptanceCriteria:
         assert [ac["text"] for ac in result["acceptance_criteria"]] == [
             "The export must support: - CSV - JSON",
             "The import must reject malformed files.",
+        ]
+
+    @pytest.mark.parametrize("marker", ["-", "1."], ids=["dash", "numbered"])
+    @pytest.mark.parametrize(
+        ("indent", "paragraph_indent"),
+        [
+            pytest.param("", "", id="unindented"),
+            pytest.param("  ", "  ", id="same-indent"),
+            pytest.param("  ", "", id="dedented"),
+        ],
+    )
+    def test_markdown_list_trailing_paragraph_is_separate_ac(self, marker, indent, paragraph_indent):
+        content = STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPH.format(
+            marker=marker, indent=indent, paragraph_indent=paragraph_indent
+        )
+
+        result = parse_acceptance_criteria(content)
+
+        assert result["count"] == 2
+        assert result["acceptance_criteria"] == [
+            {"num": 1, "text": "Exports must preserve row order."},
+            {"num": 2, "text": "Imports must reject malformed files."},
+        ]
+        assert gate_inputs(content)["ac_count"] == 2
+        workflow = workflow_inputs(content)
+        assert workflow["ac_count"] == 2
+        assert workflow["ac_json"] == result
+
+    @pytest.mark.parametrize("marker", ["-", "1."], ids=["dash", "numbered"])
+    def test_markdown_list_trailing_paragraphs_keep_order(self, marker):
+        result = parse_acceptance_criteria(STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPHS.format(marker=marker))
+
+        assert result["count"] == 4
+        assert result["acceptance_criteria"] == [
+            {"num": 1, "text": "Exports must preserve row order."},
+            {"num": 2, "text": "Exports must preserve column names."},
+            {"num": 3, "text": "Imports must reject malformed files."},
+            {"num": 4, "text": "Imports must support: - CSV - JSON"},
+        ]
+
+    @pytest.mark.parametrize("marker", ["-", "1."], ids=["dash", "numbered"])
+    def test_markdown_list_continuations_stay_in_their_item(self, marker):
+        result = parse_acceptance_criteria(STRAT_AC_MARKDOWN_LIST_WITH_CONTINUATIONS.format(marker=marker))
+
+        assert result["count"] == 2
+        assert result["acceptance_criteria"] == [
+            {
+                "num": 1,
+                "text": "Exports must preserve row order. This includes filtered exports. "
+                "Export details stay with this criterion. - CSV exports - JSON exports",
+            },
+            {"num": 2, "text": "Imports must reject malformed files."},
         ]
 
     def test_indented_numbered_list_splits_every_item(self):

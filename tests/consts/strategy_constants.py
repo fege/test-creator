@@ -63,6 +63,35 @@ The export must support:
 
 The import must reject malformed files."""
 
+STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPH = """h3. Acceptance Criteria
+
+{indent}{marker} Exports must preserve row order.
+
+{paragraph_indent}Imports must reject malformed files."""
+
+STRAT_AC_MARKDOWN_LIST_THEN_PARAGRAPHS = """h3. Acceptance Criteria
+
+{marker} Exports must preserve row order.
+{marker} Exports must preserve column names.
+
+Imports must reject malformed files.
+
+Imports must support:
+- CSV
+- JSON"""
+
+STRAT_AC_MARKDOWN_LIST_WITH_CONTINUATIONS = """h3. Acceptance Criteria
+
+{marker} Exports must preserve row order.
+This includes filtered exports.
+
+    Export details stay with this criterion.
+
+    - CSV exports
+    - JSON exports
+
+{marker} Imports must reject malformed files."""
+
 STRAT_AC_INDENTED_NUMBERED = """h3. Acceptance Criteria
 
   1. Given A when B then C

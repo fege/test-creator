@@ -55,12 +55,13 @@ _MARKDOWN_MARKER_RES = {
 }
 
 
-def _split_markdown_list(section: str) -> list[str] | None:
-    """Split a section that opens with a markdown `1.` / `-` list into one string per top-level item.
+def _split_markdown_list(section: str) -> tuple[list[str], str] | None:
+    """Split a leading markdown `1.` / `-` list, returning its items and any trailing paragraph text.
 
     Returns None unless the first non-blank line is a list marker, so paragraphs that merely contain
     example sub-bullets stay in paragraph mode. Items start at a marker of the same kind and indent as
-    the first one; deeper nested bullets and continuation lines fold into the current item.
+    the first one; deeper nested bullets and continuation lines fold into the current item. After a
+    blank line, a non-marker line at or before the list's indent ends the list.
     """
     lines = [line.expandtabs(4) for line in section.splitlines()]
     first = next((line for line in lines if line.strip()), None)
@@ -74,13 +75,24 @@ def _split_markdown_list(section: str) -> list[str] | None:
         return None
 
     items: list[list[str]] = []
-    for line in lines:
+    remainder = ""
+    after_blank = False
+    for index, line in enumerate(lines):
         match = marker.match(line)
         if match and len(match.group(1)) == top_indent:
             items.append([match.group(2)])
         elif items:
+            if (
+                after_blank
+                and line.strip()
+                and len(line) - len(line.lstrip()) <= top_indent
+                and not any(pattern.match(line) for pattern in _MARKDOWN_MARKER_RES.values())
+            ):
+                remainder = "\n".join(lines[index:])
+                break
             items[-1].append(line)
-    return [" ".join(" ".join(parts).split()) for parts in items if "".join(parts).strip()]
+        after_blank = not line.strip()
+    return [" ".join(" ".join(parts).split()) for parts in items if "".join(parts).strip()], remainder
 
 
 def _extract_bulleted_texts(section: str) -> list[str]:
@@ -104,10 +116,11 @@ def _extract_bulleted_texts(section: str) -> list[str]:
         # Split on the bullet marker directly so entries survive with no blank line between them.
         return [" ".join(item.split()) for item in re.split(bullet_marker, stripped)[1:] if item.strip()]
 
-    if (markdown_items := _split_markdown_list(section)) is not None:
-        return markdown_items
-
     merged = []
+    if (markdown_list := _split_markdown_list(section)) is not None:
+        merged, remainder = markdown_list
+        stripped = remainder.strip()
+
     for para in re.split(r"\n\n+", stripped):
         if text := " ".join(para.split()):
             merged.append(text)
