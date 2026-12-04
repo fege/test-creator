@@ -91,8 +91,10 @@ If NOT found (exit code 1, empty output):
 #### 0.5 Locate feature directory
 Find the feature directory by looking for `TestPlan.md` on the branch:
 ```bash
-find . -name "TestPlan.md" -not -path "./.claude/*"
+repo_path=$(cd "$repo_path" && pwd -P)
+find "$repo_path" -name "TestPlan.md" -not -path "$repo_path/.claude/*"
 ```
+Search from the located checkout (`$repo_path`), never the current directory, which may be a different repo or a subdirectory. Set `feature_dir` to the absolute directory containing the selected `TestPlan.md` (e.g. `$(dirname "<found_path>")`).
 If multiple feature directories are found, ask the user which one to use via AskUserQuestion.
 
 #### 0.6 Validate frontmatter
@@ -215,9 +217,8 @@ If any validation fails, fix the issue before proceeding.
 2. Stage, check for changes, and commit in one call:
 
    ```bash
-   feature_name=$(basename "$feature_dir")
    repo_root=$(git -C "$feature_dir" rev-parse --show-toplevel)
-   if ! publish_result=$(cd "$(cd -P "${CLAUDE_SKILL_DIR}/../.." && pwd -P)" && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_name" "test-plan(<source_key>): <short summary of changes> (PR #<PR_NUMBER>)"); then
+   if ! publish_result=$(cd "$(cd -P "${CLAUDE_SKILL_DIR}/../.." && pwd -P)" && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_dir" "test-plan(<source_key>): <short summary of changes> (PR #<PR_NUMBER>)"); then
        echo "ERROR: publish-artifacts failed"; exit 1
    fi
    ```

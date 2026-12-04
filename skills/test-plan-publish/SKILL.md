@@ -334,8 +334,7 @@ If the user declines, stop.
 
 4. Stage, check for changes, and commit in one call:
    ```bash
-   feature_name=$(basename "$feature_dir")
-   if ! publish_result=$(cd $(git -C ${CLAUDE_SKILL_DIR} rev-parse --show-toplevel) && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_name" "test-plan(<source_key>): publish <feature> v<version>"); then
+   if ! publish_result=$(cd $(git -C ${CLAUDE_SKILL_DIR} rev-parse --show-toplevel) && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_dir" "test-plan(<source_key>): publish <feature> v<version>"); then
        echo "ERROR: publish-artifacts failed"; exit 1
    fi
    committed=$(printf '%s\n' "$publish_result" | jq -r '.committed')
