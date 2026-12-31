@@ -544,9 +544,8 @@ Returns JSON with `updated_count`, `updated_tcs`, `errors`. Show any errors to u
 
 If feature source is a GitHub branch, stage, commit, and push updated TC files:
 ```bash
-feature_name=$(basename "$feature_dir")
 repo_root=$(git -C "$feature_dir" rev-parse --show-toplevel)
-if ! publish_result=$(cd "$(cd -P "${CLAUDE_SKILL_DIR}/../.." && pwd -P)" && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_name" "test-plan(<source_key>): mark TCs as implemented"); then
+if ! publish_result=$(cd "$(cd -P "${CLAUDE_SKILL_DIR}/../.." && pwd -P)" && uv run python scripts/repo.py publish-artifacts "$repo_root" "$feature_dir" "test-plan(<source_key>): mark TCs as implemented"); then
     echo "ERROR: publish-artifacts failed"; exit 1
 fi
 git push origin <branch_name>

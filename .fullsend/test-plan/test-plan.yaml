@@ -24,13 +24,17 @@ env:
   runner:
     FULLSEND_TASK: "${FULLSEND_TASK}"
     JIRA_URL: ${JIRA_URL}
-    JIRA_USER: ${JIRA_USER}
-    JIRA_TOKEN: ${JIRA_TOKEN}
+    # Fullsend >= 0.58 no longer reads JIRA_TOKEN or JIRA_USER_EMAIL on the
+    # runner; it expects the FULLSEND_JIRA_* names.
+    JIRA_USER: "${FULLSEND_JIRA_EMAIL}"
+    JIRA_TOKEN: "${FULLSEND_JIRA_TOKEN}"
 
 openshell:
   profiles:
     - test-plan/jira-profile.yaml
 providers:
+  # Local definition, not the bare built-in "jira": the built-in binds an
+  # embedded curl-only profile, so fetch_issue.py cannot reach Jira.
   - test-plan/jira-provider.yaml
   - vertex-ai
   - package-registries
